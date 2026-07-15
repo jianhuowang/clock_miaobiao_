@@ -64,4 +64,28 @@ describe('stopwatch view', () => {
     view.render({ state: createInitialState(), elapsedMs: 0, warning: '本次状态不会保存', fullscreenAvailable: true })
     expect(root.querySelector('[role="status"]')?.textContent).toContain('本次状态不会保存')
   })
+
+  it('exposes stable hooks for full and compact lap layouts', () => {
+    const root = document.createElement('div')
+    createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+    expect(root.querySelector('[data-lap-table]')).not.toBeNull()
+    expect(root.querySelector('[data-latest-lap]')).not.toBeNull()
+    expect(root.querySelector('[data-shortcuts]')).not.toBeNull()
+  })
+
+  it('applies the approved console classes and limits polite live regions', () => {
+    const root = document.createElement('div')
+    createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+
+    expect(root.querySelector('.brand-bar .brand')).not.toBeNull()
+    expect(root.querySelector('.console .status')).not.toBeNull()
+    expect(root.querySelector('.console .time')).not.toBeNull()
+    expect(root.querySelector('.controls .control--primary')).not.toBeNull()
+    expect(root.querySelector('.laps [data-lap-table]')).not.toBeNull()
+    expect(root.querySelector('.latest-lap')).not.toBeNull()
+    expect(root.querySelector('.warning')).not.toBeNull()
+    expect(root.querySelector('.shortcuts')).not.toBeNull()
+    expect(root.querySelectorAll('[aria-live="polite"]')).toHaveLength(2)
+    expect(root.querySelector('[data-time]')?.hasAttribute('aria-live')).toBe(false)
+  })
 })

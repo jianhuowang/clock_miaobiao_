@@ -17,6 +17,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
 
   if (!options.embed) {
     const header = document.createElement('header')
+    header.className = 'brand-bar'
     header.dataset.brandBar = ''
     if (options.logoUrl !== null) {
       const logo = document.createElement('img')
@@ -25,6 +26,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
       header.append(logo)
     }
     const brand = document.createElement('span')
+    brand.className = 'brand'
     brand.textContent = options.brandName
     header.append(brand)
 
@@ -41,46 +43,53 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   }
 
   const content = document.createElement('div')
+  content.className = 'console'
   const timerSection = document.createElement('section')
   const status = document.createElement('p')
+  status.className = 'status'
   status.dataset.status = ''
   status.setAttribute('aria-live', 'polite')
   status.textContent = '待机'
   const time = document.createElement('time')
+  time.className = 'time'
   time.dataset.time = ''
   time.textContent = formatElapsed(0)
   time.dateTime = 'PT0S'
   timerSection.append(status, time)
 
   const controls = document.createElement('div')
+  controls.className = 'controls'
   const primaryButton = document.createElement('button')
+  primaryButton.className = 'control control--primary'
   primaryButton.type = 'button'
   primaryButton.dataset.action = 'primary'
   primaryButton.textContent = '开始'
   const lapButton = document.createElement('button')
+  lapButton.className = 'control'
   lapButton.type = 'button'
   lapButton.dataset.action = 'lap'
   lapButton.textContent = '计次'
   lapButton.disabled = true
   const resetButton = document.createElement('button')
+  resetButton.className = 'control'
   resetButton.type = 'button'
   resetButton.dataset.action = 'reset'
   resetButton.textContent = '重置'
   resetButton.disabled = true
   let fullscreenButton: HTMLButtonElement | null = document.createElement('button')
+  fullscreenButton.className = 'control'
   fullscreenButton.type = 'button'
   fullscreenButton.dataset.action = 'fullscreen'
   fullscreenButton.textContent = '全屏'
   controls.append(primaryButton, lapButton, resetButton, fullscreenButton)
   timerSection.append(controls)
 
-  const latestLap = document.createElement('div')
-  latestLap.dataset.latestLap = ''
-  latestLap.textContent = '暂无计次'
-  timerSection.append(latestLap)
   content.append(timerSection)
 
+  const lapsPanel = document.createElement('div')
+  lapsPanel.className = 'laps'
   const lapsTable = document.createElement('table')
+  lapsTable.dataset.lapTable = ''
   const caption = document.createElement('caption')
   caption.textContent = '计次记录'
   const heading = document.createElement('tr')
@@ -95,17 +104,26 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   const laps = document.createElement('tbody')
   laps.dataset.laps = ''
   lapsTable.append(caption, tableHead, laps)
-  content.append(lapsTable)
+  const latestLap = document.createElement('div')
+  latestLap.className = 'latest-lap'
+  latestLap.dataset.latestLap = ''
+  latestLap.textContent = '暂无计次'
+  lapsPanel.append(lapsTable, latestLap)
+  content.append(lapsPanel)
 
   const warning = document.createElement('p')
+  warning.className = 'warning'
   warning.dataset.warning = ''
   warning.setAttribute('role', 'status')
+  warning.setAttribute('aria-live', 'polite')
   warning.hidden = true
   content.append(warning)
   root.append(content)
 
   if (!options.embed) {
+    const footer = document.createElement('footer')
     const usage = document.createElement('section')
+    usage.className = 'guide'
     usage.id = 'usage'
     const usageHeading = document.createElement('h2')
     usageHeading.textContent = '使用说明'
@@ -114,13 +132,19 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
     usage.append(usageHeading, usageText)
 
     const embedGuide = document.createElement('section')
+    embedGuide.className = 'guide'
     embedGuide.id = 'embed-guide'
     const embedHeading = document.createElement('h2')
     embedHeading.textContent = '嵌入指南'
     const embedText = document.createElement('p')
     embedText.textContent = '在 iframe 地址后添加 ?embed=1 参数即可启用紧凑嵌入模式。'
     embedGuide.append(embedHeading, embedText)
-    root.append(usage, embedGuide)
+    const shortcuts = document.createElement('div')
+    shortcuts.className = 'shortcuts'
+    shortcuts.dataset.shortcuts = ''
+    shortcuts.textContent = '快捷键：空格 开始/暂停 · L 计次 · R 重置 · F 全屏'
+    footer.append(usage, embedGuide, shortcuts)
+    root.append(footer)
   }
 
   const handlers = new Set<(action: AppAction) => void>()
@@ -150,6 +174,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
 
       if (model.fullscreenAvailable && fullscreenButton === null) {
         fullscreenButton = document.createElement('button')
+        fullscreenButton.className = 'control'
         fullscreenButton.type = 'button'
         fullscreenButton.dataset.action = 'fullscreen'
         fullscreenButton.textContent = '全屏'
