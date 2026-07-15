@@ -40,7 +40,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
     root.append(header)
   }
 
-  const main = document.createElement('main')
+  const content = document.createElement('div')
   const timerSection = document.createElement('section')
   const status = document.createElement('p')
   status.dataset.status = ''
@@ -49,6 +49,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   const time = document.createElement('time')
   time.dataset.time = ''
   time.textContent = formatElapsed(0)
+  time.dateTime = 'PT0S'
   timerSection.append(status, time)
 
   const controls = document.createElement('div')
@@ -77,7 +78,7 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   latestLap.dataset.latestLap = ''
   latestLap.textContent = '暂无计次'
   timerSection.append(latestLap)
-  main.append(timerSection)
+  content.append(timerSection)
 
   const lapsTable = document.createElement('table')
   const caption = document.createElement('caption')
@@ -94,14 +95,14 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   const laps = document.createElement('tbody')
   laps.dataset.laps = ''
   lapsTable.append(caption, tableHead, laps)
-  main.append(lapsTable)
+  content.append(lapsTable)
 
   const warning = document.createElement('p')
   warning.dataset.warning = ''
   warning.setAttribute('role', 'status')
   warning.hidden = true
-  main.append(warning)
-  root.append(main)
+  content.append(warning)
+  root.append(content)
 
   if (!options.embed) {
     const usage = document.createElement('section')
@@ -142,6 +143,8 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
       status.textContent = labels[model.state.status].status
       primaryButton.textContent = labels[model.state.status].primary
       time.textContent = formatElapsed(model.elapsedMs)
+      const elapsedMilliseconds = Math.max(0, Math.floor(model.elapsedMs))
+      time.dateTime = elapsedMilliseconds === 0 ? 'PT0S' : `PT${elapsedMilliseconds / 1_000}S`
       lapButton.disabled = model.state.status !== 'running'
       resetButton.disabled = model.state.status !== 'paused'
 

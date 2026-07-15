@@ -16,6 +16,25 @@ describe('stopwatch view', () => {
     expect(handler).toHaveBeenCalledWith('primary')
   })
 
+  it('does not nest a main landmark when the root is main', () => {
+    const root = document.createElement('main')
+
+    createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+
+    expect(root.querySelector('main')).toBeNull()
+  })
+
+  it('keeps the machine-readable duration in sync with elapsed time', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+
+    view.render({ state: createInitialState(), elapsedMs: 61_009, warning: null, fullscreenAvailable: true })
+    expect(root.querySelector<HTMLTimeElement>('[data-time]')?.dateTime).toBe('PT61.009S')
+
+    view.render({ state: createInitialState(), elapsedMs: 0, warning: null, fullscreenAvailable: true })
+    expect(root.querySelector<HTMLTimeElement>('[data-time]')?.dateTime).toBe('PT0S')
+  })
+
   it('renders running controls and newest laps first', () => {
     const root = document.createElement('div')
     const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
