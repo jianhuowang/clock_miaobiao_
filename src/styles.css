@@ -12,6 +12,10 @@ button { font: inherit; }
 .stopwatch-app { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
 .brand-bar { min-height: 64px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #173652; background: rgba(8, 25, 44, .86); }
 .brand { margin: 0; font-size: 1rem; letter-spacing: .04em; }
+.brand-bar nav { display: flex; gap: 20px; }
+.brand-bar a, .brand-bar a:visited { color: #c7deef; text-underline-offset: .22em; }
+.brand-bar a:hover { color: #f1fbff; text-decoration-thickness: 2px; }
+.brand-bar a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 2px; }
 .console { width: min(960px, calc(100% - 32px)); margin: auto; padding: 48px 0 32px; text-align: center; }
 .status { margin: 0 0 12px; color: #49d8ff; font-size: .78rem; letter-spacing: .18em; }
 .time { display: block; color: #f1fbff; font: 600 clamp(3.4rem, 11vw, 8.5rem)/.95 "SFMono-Regular", Consolas, monospace; letter-spacing: -.08em; text-shadow: 0 0 28px rgba(73, 216, 255, .18); }

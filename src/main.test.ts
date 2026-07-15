@@ -3,6 +3,7 @@ import { APP_CONFIG } from './config'
 
 const localStorageDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage')
 const fullscreenEnabledDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled')
+const exitFullscreenDescriptor = Object.getOwnPropertyDescriptor(document, 'exitFullscreen')
 const importEntry = () => {
   const entryModule = './main'
   return import(/* @vite-ignore */ entryModule)
@@ -14,6 +15,8 @@ describe('browser entry point', () => {
     if (localStorageDescriptor !== undefined) Object.defineProperty(window, 'localStorage', localStorageDescriptor)
     if (fullscreenEnabledDescriptor === undefined) Reflect.deleteProperty(document, 'fullscreenEnabled')
     else Object.defineProperty(document, 'fullscreenEnabled', fullscreenEnabledDescriptor)
+    if (exitFullscreenDescriptor === undefined) Reflect.deleteProperty(document, 'exitFullscreen')
+    else Object.defineProperty(document, 'exitFullscreen', exitFullscreenDescriptor)
     window.history.replaceState(null, '', '/')
     document.body.replaceChildren()
     window.localStorage.clear()
@@ -46,6 +49,21 @@ describe('browser entry point', () => {
     })
 
     await expect(importEntry()).resolves.toBeDefined()
+
+    expect(document.querySelector('[data-action="fullscreen"]')).toBeNull()
+  })
+
+  it.each([
+    ['requestFullscreen', false, true],
+    ['exitFullscreen', true, false],
+  ])('hides fullscreen when %s is missing despite enabled capability', async (_missingMethod, hasRequest, hasExit) => {
+    document.body.innerHTML = '<main id="app"></main>'
+    const root = document.querySelector<HTMLElement>('#app')
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true })
+    if (hasRequest) Object.defineProperty(root, 'requestFullscreen', { configurable: true, value: vi.fn() })
+    if (hasExit) Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: vi.fn() })
+
+    await importEntry()
 
     expect(document.querySelector('[data-action="fullscreen"]')).toBeNull()
   })
