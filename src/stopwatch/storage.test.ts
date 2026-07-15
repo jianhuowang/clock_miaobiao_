@@ -5,6 +5,15 @@ import { createLocalStorageRepository } from './storage'
 const now = (monotonicMs: number, epochMs: number) => ({ monotonicMs, epochMs })
 
 describe('local storage repository', () => {
+  it('saves and restores an idle stopwatch', () => {
+    const storage = new MapStorage()
+    const repository = createLocalStorageRepository(storage, 'test')
+    const state = createInitialState()
+
+    expect(repository.save(state, now(0, 1_000))).toBeNull()
+    expect(repository.load(now(500, 1_500))).toEqual({ state, warning: null })
+  })
+
   it('saves and restores a paused stopwatch and its laps', () => {
     const storage = new MapStorage()
     const repository = createLocalStorageRepository(storage, 'test')
@@ -24,7 +33,43 @@ describe('local storage repository', () => {
     expect(result.state).toMatchObject({ status: 'running', accumulatedMs: 2_500, startedAtMonotonicMs: 50, startedAtEpochMs: 3_500 })
   })
 
-  it.each(['not-json', '{"version":2}', '{"version":1,"status":"broken"}'])('discards invalid snapshot %s', (raw) => {
+  it('saves and restores exactly 500 laps without changing the first or last record', () => {
+    const storage = new MapStorage()
+    const repository = createLocalStorageRepository(storage, 'test')
+    const laps = Array.from({ length: 500 }, (_, offset) => ({
+      index: 500 - offset,
+      splitMs: 1_000,
+      totalMs: (500 - offset) * 1_000,
+    }))
+    const state = { ...createInitialState(), status: 'paused' as const, accumulatedMs: 500_000, laps }
+
+    expect(repository.save(state, now(500_000, 501_000))).toBeNull()
+    const result = repository.load(now(600_000, 601_000))
+
+    expect(result.warning).toBeNull()
+    expect(result.state.laps).toHaveLength(500)
+    expect(result.state.laps[0]).toEqual(laps[0])
+    expect(result.state.laps.at(-1)).toEqual(laps.at(-1))
+  })
+
+  it.each([
+    ['malformed JSON', 'not-json'],
+    ['unsupported version', JSON.stringify({ version: 2, status: 'idle', accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['invalid status value', JSON.stringify({ version: 1, status: 'broken', accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['missing version', JSON.stringify({ status: 'idle', accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['missing status', JSON.stringify({ version: 1, accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['missing accumulatedMs', JSON.stringify({ version: 1, status: 'idle', startedAtEpochMs: null, laps: [] })],
+    ['missing startedAtEpochMs', JSON.stringify({ version: 1, status: 'idle', accumulatedMs: 0, laps: [] })],
+    ['missing laps', JSON.stringify({ version: 1, status: 'idle', accumulatedMs: 0, startedAtEpochMs: null })],
+    ['version has wrong type', JSON.stringify({ version: '1', status: 'idle', accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['status has wrong type', JSON.stringify({ version: 1, status: 0, accumulatedMs: 0, startedAtEpochMs: null, laps: [] })],
+    ['accumulatedMs has wrong type', JSON.stringify({ version: 1, status: 'idle', accumulatedMs: '0', startedAtEpochMs: null, laps: [] })],
+    ['startedAtEpochMs has wrong type', JSON.stringify({ version: 1, status: 'running', accumulatedMs: 0, startedAtEpochMs: '1000', laps: [] })],
+    ['laps has wrong type', JSON.stringify({ version: 1, status: 'idle', accumulatedMs: 0, startedAtEpochMs: null, laps: {} })],
+    ['lap index has wrong type', JSON.stringify({ version: 1, status: 'paused', accumulatedMs: 1, startedAtEpochMs: null, laps: [{ index: '1', splitMs: 1, totalMs: 1 }] })],
+    ['lap splitMs has wrong type', JSON.stringify({ version: 1, status: 'paused', accumulatedMs: 1, startedAtEpochMs: null, laps: [{ index: 1, splitMs: '1', totalMs: 1 }] })],
+    ['lap totalMs has wrong type', JSON.stringify({ version: 1, status: 'paused', accumulatedMs: 1, startedAtEpochMs: null, laps: [{ index: 1, splitMs: 1, totalMs: '1' }] })],
+  ])('discards invalid snapshot: %s', (_case, raw) => {
     const storage = new MapStorage([['test', raw]])
     const result = createLocalStorageRepository(storage, 'test').load(now(0, 1_000))
     expect(result.state).toEqual(createInitialState())
