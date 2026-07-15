@@ -37,7 +37,9 @@ const actionForKey = (code: string): AppAction | null => {
 
 const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false
-  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+    || target.isContentEditable
+    || target.closest('[contenteditable]:not([contenteditable="false"])') !== null
 }
 
 export const createStopwatchController = ({

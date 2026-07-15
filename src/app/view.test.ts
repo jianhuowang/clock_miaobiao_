@@ -50,6 +50,31 @@ describe('stopwatch view', () => {
     expect(root.querySelector('[data-action="fullscreen"]')).toBeNull()
   })
 
+  it('renders exactly 500 lap rows for a running stopwatch', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: 'stopwatch', logoUrl: null, embed: false })
+    const laps = Array.from({ length: 500 }, (_, offset) => ({
+      index: 500 - offset,
+      splitMs: 1_000,
+      totalMs: (500 - offset) * 1_000,
+    }))
+
+    view.render({
+      state: {
+        status: 'running',
+        accumulatedMs: 0,
+        startedAtMonotonicMs: 0,
+        startedAtEpochMs: 1_000,
+        laps,
+      },
+      elapsedMs: 500_000,
+      warning: null,
+      fullscreenAvailable: true,
+    })
+
+    expect(root.querySelectorAll('[data-lap-row]')).toHaveLength(500)
+  })
+
   it('marks embed mode and shows a compact latest-lap summary', () => {
     const root = document.createElement('div')
     createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: true })

@@ -33,7 +33,7 @@ describe('local storage repository', () => {
     expect(result.state).toMatchObject({ status: 'running', accumulatedMs: 2_500, startedAtMonotonicMs: 50, startedAtEpochMs: 3_500 })
   })
 
-  it('saves and restores exactly 500 laps without changing the first or last record', () => {
+  it('saves and restores exactly 500 laps for a running stopwatch', () => {
     const storage = new MapStorage()
     const repository = createLocalStorageRepository(storage, 'test')
     const laps = Array.from({ length: 500 }, (_, offset) => ({
@@ -41,7 +41,13 @@ describe('local storage repository', () => {
       splitMs: 1_000,
       totalMs: (500 - offset) * 1_000,
     }))
-    const state = { ...createInitialState(), status: 'paused' as const, accumulatedMs: 500_000, laps }
+    const state = {
+      status: 'running' as const,
+      accumulatedMs: 0,
+      startedAtMonotonicMs: 0,
+      startedAtEpochMs: 1_000,
+      laps,
+    }
 
     expect(repository.save(state, now(500_000, 501_000))).toBeNull()
     const result = repository.load(now(600_000, 601_000))

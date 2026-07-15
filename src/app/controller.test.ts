@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StopwatchRepository } from '../stopwatch/storage'
 import type { AppAction, StopwatchView, ViewModel } from './view'
 import { createStopwatchController } from './controller'
+
+const controllers: Array<ReturnType<typeof createStopwatchController>> = []
+
+afterEach(() => {
+  for (const controller of controllers.splice(0)) controller.destroy()
+  document.body.replaceChildren()
+})
 
 const createHarness = () => {
   let actionHandler: ((action: AppAction) => void) | null = null
@@ -49,6 +56,7 @@ const createHarness = () => {
     },
     fullscreen: { available: true, toggle },
   })
+  controllers.push(controller)
 
   return {
     controller,
@@ -86,7 +94,7 @@ describe('stopwatch controller', () => {
     expect(h.models.at(-1)?.elapsedMs).toBe(750)
   })
 
-  it('maps keyboard shortcuts and ignores editable targets', () => {
+  it('maps keyboard shortcuts and ignores attached editable targets', () => {
     const h = createHarness()
     h.controller.start()
     const event = new KeyboardEvent('keydown', { code: 'Space', cancelable: true })
@@ -95,9 +103,23 @@ describe('stopwatch controller', () => {
     expect(h.models.at(-1)?.state.status).toBe('running')
 
     const input = document.createElement('input')
-    const inputEvent = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })
-    input.dispatchEvent(inputEvent)
-    expect(inputEvent.defaultPrevented).toBe(false)
+    const textarea = document.createElement('textarea')
+    const select = document.createElement('select')
+    const contenteditable = document.createElement('div')
+    contenteditable.setAttribute('contenteditable', 'true')
+    const editableTargets = [
+      ['INPUT', input],
+      ['TEXTAREA', textarea],
+      ['SELECT', select],
+      ['contenteditable', contenteditable],
+    ] as const
+    document.body.append(...editableTargets.map(([, target]) => target))
+
+    for (const [kind, target] of editableTargets) {
+      const editableEvent = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })
+      target.dispatchEvent(editableEvent)
+      expect(editableEvent.defaultPrevented, kind).toBe(false)
+    }
     expect(h.models.at(-1)?.state.status).toBe('running')
   })
 
