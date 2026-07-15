@@ -28,6 +28,18 @@ const isLap = (value: unknown): value is Lap => {
   return Number.isInteger(lap.index) && (lap.index ?? 0) > 0 && isFiniteNonNegative(lap.splitMs) && isFiniteNonNegative(lap.totalMs)
 }
 
+const hasValidSemantics = (snapshot: SnapshotV1): boolean => {
+  if (snapshot.status === 'idle' && (snapshot.accumulatedMs !== 0 || snapshot.laps.length !== 0)) return false
+  for (let offset = 0; offset < snapshot.laps.length; offset += 1) {
+    const lap = snapshot.laps[offset]!
+    const olderTotalMs = snapshot.laps[offset + 1]?.totalMs ?? 0
+    if (lap.index !== snapshot.laps.length - offset) return false
+    if (lap.totalMs < olderTotalMs) return false
+    if (lap.splitMs !== lap.totalMs - olderTotalMs) return false
+  }
+  return (snapshot.laps[0]?.totalMs ?? 0) <= snapshot.accumulatedMs
+}
+
 const parseSnapshot = (raw: string): SnapshotV1 | null => {
   try {
     const value = JSON.parse(raw) as Partial<SnapshotV1>
@@ -35,7 +47,8 @@ const parseSnapshot = (raw: string): SnapshotV1 | null => {
     if (!isFiniteNonNegative(value.accumulatedMs) || !Array.isArray(value.laps) || !value.laps.every(isLap)) return null
     if (value.status === 'running' && !isFiniteNonNegative(value.startedAtEpochMs)) return null
     if (value.status !== 'running' && value.startedAtEpochMs !== null) return null
-    return value as SnapshotV1
+    const snapshot = value as SnapshotV1
+    return hasValidSemantics(snapshot) ? snapshot : null
   } catch {
     return null
   }

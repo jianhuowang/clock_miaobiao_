@@ -123,6 +123,54 @@ describe('stopwatch controller', () => {
     expect(h.models.at(-1)?.state.status).toBe('running')
   })
 
+  it.each([
+    ['Control', { ctrlKey: true }],
+    ['Meta', { metaKey: true }],
+    ['Alt', { altKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['repeat', { repeat: true }],
+  ])('ignores %s keyboard shortcuts', (_kind, modifier) => {
+    const h = createHarness()
+    h.controller.start()
+    const event = new KeyboardEvent('keydown', { code: 'Space', cancelable: true, ...modifier })
+
+    document.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(h.models.at(-1)?.state.status).toBe('idle')
+    expect(h.repository.save).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Ctrl+R', { ctrlKey: true }],
+    ['Meta+R', { metaKey: true }],
+  ])('does not reset or persist empty state for %s while paused', (_shortcut, modifier) => {
+    const h = createHarness()
+    h.controller.start()
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+    h.advance(250)
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+    const event = new KeyboardEvent('keydown', { code: 'KeyR', cancelable: true, ...modifier })
+
+    document.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(h.models.at(-1)?.state).toMatchObject({ status: 'paused', accumulatedMs: 250 })
+    expect(h.repository.save).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['KeyL', 'KeyR'])('leaves invalid %s shortcuts unhandled', (code) => {
+    const h = createHarness()
+    h.controller.start()
+    const event = new KeyboardEvent('keydown', { code, cancelable: true })
+
+    document.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(h.models.at(-1)?.state.status).toBe('idle')
+    expect(h.repository.save).not.toHaveBeenCalled()
+  })
+
   it('ignores shortcuts dispatched from descendants of contenteditable regions', () => {
     const h = createHarness()
     h.controller.start()

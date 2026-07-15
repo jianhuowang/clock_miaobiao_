@@ -17,11 +17,14 @@ button { font: inherit; }
 .brand-bar a:hover { color: #f1fbff; text-decoration-thickness: 2px; }
 .brand-bar a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 2px; }
 .console { width: min(960px, calc(100% - 32px)); margin: auto; padding: 48px 0 32px; text-align: center; }
-.status { margin: 0 0 12px; color: #49d8ff; font-size: .78rem; letter-spacing: .18em; }
+.status { margin: 0 0 12px; font-size: .78rem; letter-spacing: .18em; }
+.stopwatch-app[data-status="idle"] .status { color: #a9c2d6; }
+.stopwatch-app[data-status="running"] .status { color: #49d8ff; }
+.stopwatch-app[data-status="paused"] .status { color: #ffd88a; }
 .time { display: block; color: #f1fbff; font: 600 clamp(3.4rem, 11vw, 8.5rem)/.95 "SFMono-Regular", Consolas, monospace; letter-spacing: -.08em; text-shadow: 0 0 28px rgba(73, 216, 255, .18); }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 34px 0; }
 .control { min-width: 108px; min-height: 46px; padding: 10px 22px; border: 1px solid #315878; border-radius: 7px; background: #0c2038; color: #c7deef; cursor: pointer; }
-.control--primary { border-color: #08a8d3; background: #08a8d3; color: #fff; box-shadow: 0 10px 24px rgba(8, 168, 211, .24); }
+.control--primary { border-color: #08a8d3; background: #08a8d3; color: #071426; box-shadow: 0 10px 24px rgba(8, 168, 211, .24); }
 .control:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
 .control:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .laps { overflow: hidden; border: 1px solid #183a58; border-radius: 10px; background: rgba(12, 32, 56, .84); }
@@ -40,6 +43,8 @@ button { font: inherit; }
 .stopwatch-app[data-embed="true"] .console { width: min(760px, calc(100% - 24px)); padding: 24px 0; }
 .stopwatch-app[data-embed="true"] .shortcuts, .stopwatch-app[data-embed="true"] .guide { display: none; }
 @media (max-width: 479px) {
+  .brand-bar { padding: 10px 12px; flex-wrap: wrap; gap: 8px 12px; }
+  .brand-bar nav { order: 3; width: 100%; justify-content: center; }
   .console { width: calc(100% - 24px); padding-top: 28px; }
   .time { font-size: clamp(2.65rem, 15vw, 4.6rem); }
   .controls { gap: 8px; margin: 26px 0; }

@@ -13,12 +13,15 @@ export interface StopwatchView {
 export const createStopwatchView = (root: HTMLElement, options: ViewOptions): StopwatchView => {
   root.className = 'stopwatch-app'
   root.dataset.embed = String(options.embed)
+  root.dataset.status = 'idle'
   root.replaceChildren()
 
+  let brandBar: HTMLElement | null = null
   if (!options.embed) {
     const header = document.createElement('header')
     header.className = 'brand-bar'
     header.dataset.brandBar = ''
+    brandBar = header
     if (options.logoUrl !== null) {
       const logo = document.createElement('img')
       logo.src = options.logoUrl
@@ -81,7 +84,9 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
   fullscreenButton.type = 'button'
   fullscreenButton.dataset.action = 'fullscreen'
   fullscreenButton.textContent = '全屏'
-  controls.append(primaryButton, lapButton, resetButton, fullscreenButton)
+  controls.append(primaryButton, lapButton, resetButton)
+  const fullscreenContainer: HTMLElement = options.embed ? controls : brandBar!
+  fullscreenContainer.append(fullscreenButton)
   timerSection.append(controls)
 
   content.append(timerSection)
@@ -156,53 +161,72 @@ export const createStopwatchView = (root: HTMLElement, options: ViewOptions): St
     for (const handler of handlers) handler(action)
   })
 
+  const labels = {
+    idle: { status: '待机', primary: '开始' },
+    running: { status: '运行中', primary: '暂停' },
+    paused: { status: '已暂停', primary: '继续' },
+  } as const
+  let renderedStatus: StopwatchState['status'] | null = null
+  let renderedWarning: string | null | undefined
+  let renderedFullscreenAvailable: boolean | null = null
+  let renderedLaps: StopwatchState['laps'] | null = null
+
   return {
     root,
     render(model) {
-      const labels = {
-        idle: { status: '待机', primary: '开始' },
-        running: { status: '运行中', primary: '暂停' },
-        paused: { status: '已暂停', primary: '继续' },
-      } as const
-      status.textContent = labels[model.state.status].status
-      primaryButton.textContent = labels[model.state.status].primary
+      if (model.state.status !== renderedStatus) {
+        renderedStatus = model.state.status
+        root.dataset.status = model.state.status
+        status.textContent = labels[model.state.status].status
+        primaryButton.textContent = labels[model.state.status].primary
+        lapButton.disabled = model.state.status !== 'running'
+        resetButton.disabled = model.state.status !== 'paused'
+      }
       time.textContent = formatElapsed(model.elapsedMs)
       const elapsedMilliseconds = Math.max(0, Math.floor(model.elapsedMs))
       time.dateTime = elapsedMilliseconds === 0 ? 'PT0S' : `PT${elapsedMilliseconds / 1_000}S`
-      lapButton.disabled = model.state.status !== 'running'
-      resetButton.disabled = model.state.status !== 'paused'
 
-      if (model.fullscreenAvailable && fullscreenButton === null) {
-        fullscreenButton = document.createElement('button')
-        fullscreenButton.className = 'control'
-        fullscreenButton.type = 'button'
-        fullscreenButton.dataset.action = 'fullscreen'
-        fullscreenButton.textContent = '全屏'
-        controls.append(fullscreenButton)
-      } else if (!model.fullscreenAvailable && fullscreenButton !== null) {
-        fullscreenButton.remove()
-        fullscreenButton = null
-      }
-
-      laps.replaceChildren()
-      const orderedLaps = [...model.state.laps].sort((left, right) => right.index - left.index)
-      for (const lap of orderedLaps) {
-        const row = document.createElement('tr')
-        row.dataset.lapRow = ''
-        for (const text of [`#${String(lap.index).padStart(2, '0')}`, formatElapsed(lap.splitMs), formatElapsed(lap.totalMs)]) {
-          const cell = document.createElement('td')
-          cell.textContent = text
-          row.append(cell)
+      if (model.fullscreenAvailable !== renderedFullscreenAvailable) {
+        renderedFullscreenAvailable = model.fullscreenAvailable
+        if (model.fullscreenAvailable && fullscreenButton === null) {
+          fullscreenButton = document.createElement('button')
+          fullscreenButton.className = 'control'
+          fullscreenButton.type = 'button'
+          fullscreenButton.dataset.action = 'fullscreen'
+          fullscreenButton.textContent = '全屏'
+          fullscreenContainer.append(fullscreenButton)
+        } else if (!model.fullscreenAvailable && fullscreenButton !== null) {
+          fullscreenButton.remove()
+          fullscreenButton = null
         }
-        laps.append(row)
       }
 
-      const latest = orderedLaps[0]
-      latestLap.textContent = latest === undefined
-        ? '暂无计次'
-        : `最近计次 #${String(latest.index).padStart(2, '0')} · ${formatElapsed(latest.splitMs)} · ${formatElapsed(latest.totalMs)}`
-      warning.textContent = model.warning ?? ''
-      warning.hidden = model.warning === null
+      if (model.state.laps !== renderedLaps) {
+        renderedLaps = model.state.laps
+        laps.replaceChildren()
+        const orderedLaps = [...model.state.laps].sort((left, right) => right.index - left.index)
+        for (const lap of orderedLaps) {
+          const row = document.createElement('tr')
+          row.dataset.lapRow = ''
+          for (const text of [`#${String(lap.index).padStart(2, '0')}`, formatElapsed(lap.splitMs), formatElapsed(lap.totalMs)]) {
+            const cell = document.createElement('td')
+            cell.textContent = text
+            row.append(cell)
+          }
+          laps.append(row)
+        }
+
+        const latest = orderedLaps[0]
+        latestLap.textContent = latest === undefined
+          ? '暂无计次'
+          : `最近计次 #${String(latest.index).padStart(2, '0')} · ${formatElapsed(latest.splitMs)} · ${formatElapsed(latest.totalMs)}`
+      }
+
+      if (model.warning !== renderedWarning) {
+        renderedWarning = model.warning
+        warning.textContent = model.warning ?? ''
+        warning.hidden = model.warning === null
+      }
     },
     onAction(handler) {
       handlers.add(handler)

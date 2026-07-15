@@ -94,7 +94,7 @@ export const createStopwatchController = ({
     const command = commandFor(action, state, now)
     if (command === null) return false
     const nextState = transition(state, command)
-    if (nextState === state) return true
+    if (nextState === state) return false
 
     state = nextState
     warning = repository.save(state, now)
@@ -105,6 +105,7 @@ export const createStopwatchController = ({
   }
 
   const onKeydown = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.repeat) return
     if (isEditableTarget(event.target)) return
     const action = actionForKey(event.code)
     if (action !== null && handleAction(action)) event.preventDefault()

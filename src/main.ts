@@ -55,7 +55,7 @@ const controller = createStopwatchController({
 })
 
 controller.start()
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
   controller.checkpoint()
-  controller.destroy()
-}, { once: true })
+  if (!event.persisted) controller.destroy()
+})

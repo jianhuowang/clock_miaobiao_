@@ -44,7 +44,7 @@ describe('stopwatch view', () => {
       warning: null,
       fullscreenAvailable: false,
     })
-    expect(root.querySelector('[data-status]')?.textContent).toContain('运行中')
+    expect(root.querySelector('.status')?.textContent).toContain('运行中')
     expect(root.querySelector<HTMLButtonElement>('[data-action="primary"]')?.textContent).toBe('暂停')
     expect(root.querySelectorAll('[data-lap-row]')[0]?.textContent).toContain('#02')
     expect(root.querySelector('[data-action="fullscreen"]')).toBeNull()
@@ -73,6 +73,85 @@ describe('stopwatch view', () => {
     })
 
     expect(root.querySelectorAll('[data-lap-row]')).toHaveLength(500)
+  })
+
+  it('updates only time DOM when a render keeps low-frequency state references unchanged', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: 'stopwatch', logoUrl: null, embed: false })
+    const laps = [{ index: 1, splitMs: 1_000, totalMs: 1_000 }]
+    const state = {
+      status: 'running' as const,
+      accumulatedMs: 0,
+      startedAtMonotonicMs: 0,
+      startedAtEpochMs: 1_000,
+      laps,
+    }
+    view.render({ state, elapsedMs: 1_000, warning: null, fullscreenAvailable: true })
+    const firstRow = root.querySelector('[data-lap-row]')
+    const observed = [
+      root.querySelector('.status'),
+      root.querySelector('[data-warning]'),
+      root.querySelector('[data-laps]'),
+      root.querySelector('.controls'),
+    ].map((target) => {
+      if (target === null) throw new Error('Missing observed view element')
+      const observer = new MutationObserver(() => undefined)
+      observer.observe(target, { attributes: true, childList: true, characterData: true, subtree: true })
+      return observer
+    })
+
+    view.render({ state, elapsedMs: 1_250, warning: null, fullscreenAvailable: true })
+
+    expect(root.querySelector('[data-time]')?.textContent).toBe('00:01.250')
+    expect(root.querySelector('[data-lap-row]')).toBe(firstRow)
+    expect(observed.flatMap((observer) => observer.takeRecords())).toEqual([])
+    observed.forEach((observer) => observer.disconnect())
+  })
+
+  it('rebuilds lap DOM when the laps array reference changes', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: 'stopwatch', logoUrl: null, embed: false })
+    const state = {
+      status: 'running' as const,
+      accumulatedMs: 0,
+      startedAtMonotonicMs: 0,
+      startedAtEpochMs: 1_000,
+      laps: [{ index: 1, splitMs: 1_000, totalMs: 1_000 }],
+    }
+    view.render({ state, elapsedMs: 1_000, warning: null, fullscreenAvailable: true })
+    const firstRow = root.querySelector('[data-lap-row]')
+
+    view.render({
+      state: { ...state, laps: [...state.laps] },
+      elapsedMs: 1_000,
+      warning: null,
+      fullscreenAvailable: true,
+    })
+
+    expect(root.querySelector('[data-lap-row]')).not.toBe(firstRow)
+  })
+
+  it.each([
+    [false, '[data-brand-bar]'],
+    [true, '.controls'],
+  ])('places available fullscreen control in the approved container when embed is %s', (embed, containerSelector) => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed })
+
+    view.render({ state: createInitialState(), elapsedMs: 0, warning: null, fullscreenAvailable: true })
+
+    expect(root.querySelector(`${containerSelector} > [data-action="fullscreen"]`)).not.toBeNull()
+  })
+
+  it.each(['idle', 'running', 'paused'] as const)('exposes %s status on the root while retaining status text', (status) => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+    const state = { ...createInitialState(), status }
+
+    view.render({ state, elapsedMs: 0, warning: null, fullscreenAvailable: true })
+
+    expect(root.dataset.status).toBe(status)
+    expect(root.querySelector('.status')?.textContent).not.toBe('')
   })
 
   it('marks embed mode and shows a compact latest-lap summary', () => {

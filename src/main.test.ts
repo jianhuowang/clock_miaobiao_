@@ -91,4 +91,20 @@ describe('browser entry point', () => {
 
     expect(window.localStorage.getItem(APP_CONFIG.storageKey)).not.toBeNull()
   })
+
+  it('checkpoints without destroying on BFCache pagehide and destroys on a later non-persisted pagehide', async () => {
+    document.body.innerHTML = '<main id="app"></main>'
+    await importEntry()
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+
+    expect(window.localStorage.getItem(APP_CONFIG.storageKey)).not.toBeNull()
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+    expect(document.querySelector('.status')?.textContent).toBe('已暂停')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', cancelable: true }))
+    expect(document.querySelector('.status')?.textContent).toBe('已暂停')
+  })
 })

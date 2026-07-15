@@ -82,6 +82,24 @@ describe('local storage repository', () => {
     expect(storage.getItem('test')).toBeNull()
   })
 
+  it.each([
+    ['idle snapshot has elapsed time', { version: 1, status: 'idle', accumulatedMs: 1, startedAtEpochMs: null, laps: [] }],
+    ['idle snapshot has laps', { version: 1, status: 'idle', accumulatedMs: 0, startedAtEpochMs: null, laps: [{ index: 1, splitMs: 0, totalMs: 0 }] }],
+    ['lap indices skip a value', { version: 1, status: 'paused', accumulatedMs: 3_000, startedAtEpochMs: null, laps: [{ index: 3, splitMs: 1_000, totalMs: 3_000 }, { index: 1, splitMs: 2_000, totalMs: 2_000 }] }],
+    ['lap indices are not newest first', { version: 1, status: 'paused', accumulatedMs: 3_000, startedAtEpochMs: null, laps: [{ index: 1, splitMs: 1_000, totalMs: 3_000 }, { index: 2, splitMs: 2_000, totalMs: 2_000 }] }],
+    ['lap totals increase toward older laps', { version: 1, status: 'paused', accumulatedMs: 3_000, startedAtEpochMs: null, laps: [{ index: 2, splitMs: 0, totalMs: 1_000 }, { index: 1, splitMs: 2_000, totalMs: 2_000 }] }],
+    ['newest split does not equal adjacent total difference', { version: 1, status: 'paused', accumulatedMs: 3_000, startedAtEpochMs: null, laps: [{ index: 2, splitMs: 999, totalMs: 3_000 }, { index: 1, splitMs: 2_000, totalMs: 2_000 }] }],
+    ['oldest split does not equal its total', { version: 1, status: 'paused', accumulatedMs: 3_000, startedAtEpochMs: null, laps: [{ index: 2, splitMs: 1_000, totalMs: 3_000 }, { index: 1, splitMs: 1_999, totalMs: 2_000 }] }],
+    ['newest lap total exceeds accumulated time', { version: 1, status: 'paused', accumulatedMs: 2_999, startedAtEpochMs: null, laps: [{ index: 2, splitMs: 1_000, totalMs: 3_000 }, { index: 1, splitMs: 2_000, totalMs: 2_000 }] }],
+  ])('discards semantically invalid snapshot: %s', (_case, snapshot) => {
+    const storage = new MapStorage([['test', JSON.stringify(snapshot)]])
+
+    const result = createLocalStorageRepository(storage, 'test').load(now(0, 1_000))
+
+    expect(result.state).toEqual(createInitialState())
+    expect(storage.getItem('test')).toBeNull()
+  })
+
   it('returns a non-blocking warning when storage throws', () => {
     const storage = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') }, removeItem: () => undefined } as unknown as Storage
     const repository = createLocalStorageRepository(storage, 'test')
