@@ -2,6 +2,11 @@
 
 无广告、可全屏、支持单圈与刷新恢复的纯前端网页秒表。
 
+## 在线访问
+
+- 秒表：https://jianhuowang.github.io/clock_miaobiao_/
+- 嵌入模式：https://jianhuowang.github.io/clock_miaobiao_/?embed=1
+
 ## 环境
 
 - Node.js 22.12 或更高版本
@@ -23,7 +28,7 @@
 
 ```html
 <iframe
-  src="https://example.com/stopwatch/?embed=1"
+  src="https://jianhuowang.github.io/clock_miaobiao_/?embed=1"
   title="专业秒表"
   allow="fullscreen"
   loading="lazy"
@@ -41,3 +46,7 @@
 ## 浏览器验收
 
 Microsoft Edge 149 已完成实际验收。Chrome、Firefox、Safari 以及各浏览器前一稳定版本列为上线前外部 QA；本文不宣称这些浏览器已经通过验收。
+
+## 自动部署
+
+合入 `main` 的提交会由 GitHub Actions 自动运行测试、构建并发布 `dist/`。首次启用时，在仓库中选择 `Settings → Pages → Build and deployment → Source → GitHub Actions`；此后不需要手工上传构建文件。

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import workflow from '../.github/workflows/deploy-pages.yml?raw'
+import readme from '../README.md?raw'
 import viteConfig from '../vite.config'
 
 describe('GitHub Pages deployment contract', () => {
@@ -24,5 +25,11 @@ describe('GitHub Pages deployment contract', () => {
     expect(buildPosition).toBeGreaterThan(testPosition)
     expect(deployPosition).toBeGreaterThan(buildPosition)
     expect(workflow).toContain("path: './dist'")
+  })
+
+  it('documents the live site, embed URL, and activation setting', () => {
+    expect(readme).toContain('https://jianhuowang.github.io/clock_miaobiao_/')
+    expect(readme).toContain('https://jianhuowang.github.io/clock_miaobiao_/?embed=1')
+    expect(readme).toContain('Settings → Pages → Build and deployment → Source → GitHub Actions')
   })
 })
