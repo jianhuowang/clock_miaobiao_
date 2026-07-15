@@ -123,6 +123,23 @@ describe('stopwatch controller', () => {
     expect(h.models.at(-1)?.state.status).toBe('running')
   })
 
+  it('ignores shortcuts dispatched from descendants of contenteditable regions', () => {
+    const h = createHarness()
+    h.controller.start()
+    const contenteditable = document.createElement('div')
+    contenteditable.setAttribute('contenteditable', 'true')
+    const child = document.createElement('span')
+    contenteditable.append(child)
+    document.body.append(contenteditable)
+
+    const event = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })
+    child.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(h.models.at(-1)?.state.status).toBe('idle')
+    expect(h.repository.save).not.toHaveBeenCalled()
+  })
+
   it('maps lap, reset, and fullscreen shortcuts to their actions', () => {
     const h = createHarness()
     h.controller.start()
