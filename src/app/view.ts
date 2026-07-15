@@ -1,0 +1,184 @@
+import { formatElapsed } from '../stopwatch/engine'
+import type { StopwatchState } from '../stopwatch/types'
+
+export type AppAction = 'primary' | 'lap' | 'reset' | 'fullscreen'
+export interface ViewOptions { brandName: string; logoUrl: string | null; embed: boolean }
+export interface ViewModel { state: StopwatchState; elapsedMs: number; warning: string | null; fullscreenAvailable: boolean }
+export interface StopwatchView {
+  root: HTMLElement
+  render(model: ViewModel): void
+  onAction(handler: (action: AppAction) => void): () => void
+}
+
+export const createStopwatchView = (root: HTMLElement, options: ViewOptions): StopwatchView => {
+  root.className = 'stopwatch-app'
+  root.dataset.embed = String(options.embed)
+  root.replaceChildren()
+
+  if (!options.embed) {
+    const header = document.createElement('header')
+    header.dataset.brandBar = ''
+    if (options.logoUrl !== null) {
+      const logo = document.createElement('img')
+      logo.src = options.logoUrl
+      logo.alt = ''
+      header.append(logo)
+    }
+    const brand = document.createElement('span')
+    brand.textContent = options.brandName
+    header.append(brand)
+
+    const navigation = document.createElement('nav')
+    const usageLink = document.createElement('a')
+    usageLink.href = '#usage'
+    usageLink.textContent = '使用说明'
+    const embedLink = document.createElement('a')
+    embedLink.href = '#embed-guide'
+    embedLink.textContent = '嵌入指南'
+    navigation.append(usageLink, embedLink)
+    header.append(navigation)
+    root.append(header)
+  }
+
+  const main = document.createElement('main')
+  const timerSection = document.createElement('section')
+  const status = document.createElement('p')
+  status.dataset.status = ''
+  status.setAttribute('aria-live', 'polite')
+  status.textContent = '待机'
+  const time = document.createElement('time')
+  time.dataset.time = ''
+  time.textContent = formatElapsed(0)
+  timerSection.append(status, time)
+
+  const controls = document.createElement('div')
+  const primaryButton = document.createElement('button')
+  primaryButton.type = 'button'
+  primaryButton.dataset.action = 'primary'
+  primaryButton.textContent = '开始'
+  const lapButton = document.createElement('button')
+  lapButton.type = 'button'
+  lapButton.dataset.action = 'lap'
+  lapButton.textContent = '计次'
+  lapButton.disabled = true
+  const resetButton = document.createElement('button')
+  resetButton.type = 'button'
+  resetButton.dataset.action = 'reset'
+  resetButton.textContent = '重置'
+  resetButton.disabled = true
+  let fullscreenButton: HTMLButtonElement | null = document.createElement('button')
+  fullscreenButton.type = 'button'
+  fullscreenButton.dataset.action = 'fullscreen'
+  fullscreenButton.textContent = '全屏'
+  controls.append(primaryButton, lapButton, resetButton, fullscreenButton)
+  timerSection.append(controls)
+
+  const latestLap = document.createElement('div')
+  latestLap.dataset.latestLap = ''
+  latestLap.textContent = '暂无计次'
+  timerSection.append(latestLap)
+  main.append(timerSection)
+
+  const lapsTable = document.createElement('table')
+  const caption = document.createElement('caption')
+  caption.textContent = '计次记录'
+  const heading = document.createElement('tr')
+  for (const text of ['计次', '分段', '总计']) {
+    const cell = document.createElement('th')
+    cell.scope = 'col'
+    cell.textContent = text
+    heading.append(cell)
+  }
+  const tableHead = document.createElement('thead')
+  tableHead.append(heading)
+  const laps = document.createElement('tbody')
+  laps.dataset.laps = ''
+  lapsTable.append(caption, tableHead, laps)
+  main.append(lapsTable)
+
+  const warning = document.createElement('p')
+  warning.dataset.warning = ''
+  warning.setAttribute('role', 'status')
+  warning.hidden = true
+  main.append(warning)
+  root.append(main)
+
+  if (!options.embed) {
+    const usage = document.createElement('section')
+    usage.id = 'usage'
+    const usageHeading = document.createElement('h2')
+    usageHeading.textContent = '使用说明'
+    const usageText = document.createElement('p')
+    usageText.textContent = '使用开始、暂停、继续、计次和重置按钮操作秒表。键盘快捷键：空格开始或暂停，L 计次，R 重置，F 全屏。'
+    usage.append(usageHeading, usageText)
+
+    const embedGuide = document.createElement('section')
+    embedGuide.id = 'embed-guide'
+    const embedHeading = document.createElement('h2')
+    embedHeading.textContent = '嵌入指南'
+    const embedText = document.createElement('p')
+    embedText.textContent = '在 iframe 地址后添加 ?embed=1 参数即可启用紧凑嵌入模式。'
+    embedGuide.append(embedHeading, embedText)
+    root.append(usage, embedGuide)
+  }
+
+  const handlers = new Set<(action: AppAction) => void>()
+  root.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLButtonElement>('button[data-action]')
+    if (button === null || button.disabled || !root.contains(button)) return
+    const action = button.dataset.action as AppAction
+    for (const handler of handlers) handler(action)
+  })
+
+  return {
+    root,
+    render(model) {
+      const labels = {
+        idle: { status: '待机', primary: '开始' },
+        running: { status: '运行中', primary: '暂停' },
+        paused: { status: '已暂停', primary: '继续' },
+      } as const
+      status.textContent = labels[model.state.status].status
+      primaryButton.textContent = labels[model.state.status].primary
+      time.textContent = formatElapsed(model.elapsedMs)
+      lapButton.disabled = model.state.status !== 'running'
+      resetButton.disabled = model.state.status !== 'paused'
+
+      if (model.fullscreenAvailable && fullscreenButton === null) {
+        fullscreenButton = document.createElement('button')
+        fullscreenButton.type = 'button'
+        fullscreenButton.dataset.action = 'fullscreen'
+        fullscreenButton.textContent = '全屏'
+        controls.append(fullscreenButton)
+      } else if (!model.fullscreenAvailable && fullscreenButton !== null) {
+        fullscreenButton.remove()
+        fullscreenButton = null
+      }
+
+      laps.replaceChildren()
+      const orderedLaps = [...model.state.laps].sort((left, right) => right.index - left.index)
+      for (const lap of orderedLaps) {
+        const row = document.createElement('tr')
+        row.dataset.lapRow = ''
+        for (const text of [`#${String(lap.index).padStart(2, '0')}`, formatElapsed(lap.splitMs), formatElapsed(lap.totalMs)]) {
+          const cell = document.createElement('td')
+          cell.textContent = text
+          row.append(cell)
+        }
+        laps.append(row)
+      }
+
+      const latest = orderedLaps[0]
+      latestLap.textContent = latest === undefined
+        ? '暂无计次'
+        : `最近计次 #${String(latest.index).padStart(2, '0')} · ${formatElapsed(latest.splitMs)} · ${formatElapsed(latest.totalMs)}`
+      warning.textContent = model.warning ?? ''
+      warning.hidden = model.warning === null
+    },
+    onAction(handler) {
+      handlers.add(handler)
+      return () => handlers.delete(handler)
+    },
+  }
+}

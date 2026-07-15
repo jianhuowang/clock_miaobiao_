@@ -1,0 +1,48 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createInitialState } from '../stopwatch/engine'
+import { createStopwatchView } from './view'
+
+describe('stopwatch view', () => {
+  it('renders accessible idle controls and emits primary action', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+    const handler = vi.fn()
+    view.onAction(handler)
+    view.render({ state: createInitialState(), elapsedMs: 0, warning: null, fullscreenAvailable: true })
+    expect(root.querySelector('[data-time]')?.textContent).toBe('00:00.000')
+    expect(root.querySelector<HTMLButtonElement>('[data-action="primary"]')?.textContent).toBe('开始')
+    expect(root.querySelector<HTMLButtonElement>('[data-action="lap"]')?.disabled).toBe(true)
+    root.querySelector<HTMLButtonElement>('[data-action="primary"]')?.click()
+    expect(handler).toHaveBeenCalledWith('primary')
+  })
+
+  it('renders running controls and newest laps first', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+    view.render({
+      state: { status: 'running', accumulatedMs: 0, startedAtMonotonicMs: 0, startedAtEpochMs: 0, laps: [{ index: 2, splitMs: 750, totalMs: 2_000 }, { index: 1, splitMs: 1_250, totalMs: 1_250 }] },
+      elapsedMs: 2_000,
+      warning: null,
+      fullscreenAvailable: false,
+    })
+    expect(root.querySelector('[data-status]')?.textContent).toContain('运行中')
+    expect(root.querySelector<HTMLButtonElement>('[data-action="primary"]')?.textContent).toBe('暂停')
+    expect(root.querySelectorAll('[data-lap-row]')[0]?.textContent).toContain('#02')
+    expect(root.querySelector('[data-action="fullscreen"]')).toBeNull()
+  })
+
+  it('marks embed mode and shows a compact latest-lap summary', () => {
+    const root = document.createElement('div')
+    createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: true })
+    expect(root.dataset.embed).toBe('true')
+    expect(root.querySelector('[data-brand-bar]')).toBeNull()
+    expect(root.querySelector('[data-latest-lap]')).not.toBeNull()
+  })
+
+  it('shows a non-blocking storage warning', () => {
+    const root = document.createElement('div')
+    const view = createStopwatchView(root, { brandName: '专业秒表', logoUrl: null, embed: false })
+    view.render({ state: createInitialState(), elapsedMs: 0, warning: '本次状态不会保存', fullscreenAvailable: true })
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('本次状态不会保存')
+  })
+})
